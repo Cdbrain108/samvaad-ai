@@ -9,6 +9,7 @@
 
 - **Live Web App:** [https://cdbrain108.github.io/samvaad-ai/](https://cdbrain108.github.io/samvaad-ai/)
 - **Fine-Tuned Model (GGUF):** [AnujKeshari108/ai-guru-samvaad-v10-4-GGUF](https://huggingface.co/AnujKeshari108/ai-guru-samvaad-v10-4-GGUF)
+- **Fine-Tuned Model Repo:** [Cdbrain108/samvaad-gemma4-finetuned](https://github.com/Cdbrain108/samvaad-gemma4-finetuned)
 - **System Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Model Card:** [MODEL_CARD.md](MODEL_CARD.md)
 
