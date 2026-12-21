@@ -1,167 +1,114 @@
-# 🏛️ Samvaad AI — Frontend Architecture & Developer Guide
+# 🏛️ Samvaad AI — System & Frontend Architecture Guide
 
-> **Audience:** Researchers, developers, and reviewers who want to understand the exact mechanics of Samvaad's frontend, how components interact, and how data flows from user input to streaming response.
+> A clear developer guide explaining how Samvaad's React interface, client services, FastAPI backend, RAG engine, and real-time SSE streaming fit together.
 
 ---
 
-## 📌 1. High-Level Architecture Overview
+## 1. High-Level Request Flow
 
-Samvaad AI's frontend is a single-page React 19 application bundled with **Vite**. It features an authentic sacred aesthetic (day/night temple theme, parchment textures, fluid typography) coupled with an agentic spiritual chat interface.
-
-`mermaid
+```mermaid
 graph TD
-    User([Seeker / User]) -->|Types Question| Composer[Composer.jsx]
-    Composer -->|Trigger submit| App[App.jsx]
-    
-    subgraph Client Services
-        App --> QI[queryIntent.js]
-        QI -->|Classifies intent| Gating{Is Casual Greeting?}
-        Gating -->|Yes| DirectPrompt[Skip Verses]
-        Gating -->|No| SS[scriptureService.js]
-        SS -->|Lookup| DB[(scriptureDatabase.js)]
-        SS -->|Matching Shlokas| PromptAugment[Context Injection]
+    User(["Seeker / User"]) -->|Types Question| Composer["Composer.jsx"]
+    Composer -->|Submit| App["App.jsx"]
+
+    subgraph Client["Client Services (src/services/)"]
+        App --> QI["queryIntent.js"]
+        QI -->|Classifies intent| Gating{"Casual Greeting?"}
+        Gating -->|Yes| DirectPrompt["Skip Verse Lookup"]
+        Gating -->|No| SS["scriptureService.js"]
+        SS -->|Lookup| DB[("scriptureDatabase.js")]
+        SS -->|Matched Shlokas| PromptAugment["Context Injection"]
     end
 
-    subgraph Backend / Cloud LLM
-        PromptAugment --> GS[guruService.js]
-        GS -->|POST /api/generate| FastAPIServer[FastAPI Backend / Ollama]
-        GS -.->|Fallback if server offline| CloudFallback[OpenAI / Groq Fallback]
+    subgraph Backend["Backend & RAG Pipeline (backend/)"]
+        PromptAugment --> GS["guruService.js"]
+        GS -->|"POST /api/generate/stream"| FastAPI["FastAPI Backend"]
+        FastAPI --> RAG["Qdrant Scripture RAG<br/>(Exact → Vector + Rerank)"]
+        RAG --> Crew["LiveSatsangCrew<br/>(4 CrewAI Agents)"]
+        FastAPI -.->|Failover if busy| Fallback["Backup Inference Provider"]
     end
 
-    subgraph Streaming & UI Rendering
-        FastAPIServer -->|Server-Sent Events SSE| GS
-        GS -->|Stream chunks| App
-        App --> RB[ReasoningBlock.jsx]
-        App --> RT[RichText.jsx]
-        App --> TTS[ttsService.js]
+    subgraph UI["Streaming & UI Rendering"]
+        FastAPI -->|"Server-Sent Events (SSE)"| GS
+        GS -->|Stream tokens + verse| App
+        App --> RB["ReasoningBlock.jsx"]
+        App --> RD["RagVersesDropdown.jsx"]
+        App --> RT["RichText.jsx"]
+        App --> TTS["ttsService.js"]
     end
-`
+```
 
 ---
 
-## 📂 2. File Organization
+## 2. File Organization
 
-`
-frontend/src/
+```text
+src/
 ├── App.jsx                  # Main application orchestrator & state manager
-├── main.jsx                 # React root mounting & strict mode
-│
+├── main.jsx                 # React root mounting
 ├── components/              # Modular UI components
-│   ├── LandingPage.jsx      # Marketing/intro page with hero & sacred aesthetics
-│   ├── Composer.jsx         # User input text bar, voice trigger, and action buttons
-│   ├── RichText.jsx         # Markdown renderer with typewriter effect & copy controls
-│   ├── ReasoningBlock.jsx   # 4-stage spiritual deliberation thinking stepper
-│   ├── RagVersesDropdown.jsx# Expandable panel showing retrieved scripture verses
-│   ├── ChatHistory.jsx      # Drawer displaying saved conversations (from Firebase)
-│   ├── Login.jsx            # User authentication dialog (Google & Email)
-│   ├── Sidebar.jsx          # Left drawer menu navigation
-│   ├── OnboardingModal.jsx  # Seeker preferences and initial guidance
-│   ├── Welcome.jsx          # Greeting and starter conversation prompts
-│   ├── TempleNightCanvas.jsx# Canvas animation for night temple stars & oil lamp glow
-│   └── VoiceMode/           # Fullscreen 3D Avatar & voice conversation screen
-│       └── SadhuAvatar3D.jsx# Three.js 3D character visualization
-│
-├── services/                # Business logic & external API interfaces
-│   ├── guruService.js       # Manages streaming SSE connection to backend & fallback
-│   ├── scriptureService.js  # Scripture search algorithm, relevance scoring & gating
-│   ├── queryIntent.js       # Classifies user query into spiritual vs emotional vs greeting
-│   ├── ttsService.js        # Voice generation (CosyVoice / Web Speech API)
-│   └── firebase.js          # Google Firebase Auth & Firestore chat persistence
-│
-├── data/                    # Static datasets
-│   └── scriptureDatabase.js # Curated 150K+ verse knowledge subset for client grounding
-│
-├── utils/                   # Clean helper functions
-│   └── formatters.jsx       # Timestamp formatting, inline chips, text segmentation
-│
-└── styles/
-    ├── styles.css           # Base layout, reset, and scrollbar styling
-    ├── samvaad-theme.css    # Sacred day/night palette, typography & glassmorphism
-    └── spiritual-v2.css     # Diya glows, parchment cards & golden accents
-`
+│   ├── LandingPage.jsx      # Hero & overview page
+│   ├── Composer.jsx         # Input bar, voice trigger & quick prompts
+│   ├── RichText.jsx         # Markdown, Sanskrit cards & typewriter renderer
+│   ├── ReasoningBlock.jsx   # 4-stage live deliberation stepper
+│   ├── RagVersesDropdown.jsx# Expandable retrieved scripture citations panel
+│   ├── ChatHistory.jsx      # Saved conversations drawer (Firestore)
+│   ├── Login.jsx            # Authentication dialog (Google & Email)
+│   ├── Sidebar.jsx          # Left navigation drawer
+│   ├── OnboardingModal.jsx  # Initial preferences modal
+│   ├── Welcome.jsx          # Greeting & starter prompts
+│   ├── TempleNightCanvas.jsx# Day/night temple canvas backdrop
+│   └── VoiceMode/           # Fullscreen voice conversation UI
+├── services/                # Business logic & API interfaces
+│   ├── guruService.js       # SSE streaming connection & failover
+│   ├── scriptureService.js  # Multilingual search, scoring & topic gating
+│   ├── queryIntent.js       # Intent classification (greeting / life / spiritual)
+│   ├── ttsService.js        # Multi-layer voice playback
+│   └── firebase.js          # Firebase Auth & Firestore persistence
+├── data/
+│   └── scriptureDatabase.js # Curated scripture dataset for fast client grounding
+└── utils/
+    └── formatters.jsx       # Formatting & message segmentation helpers
+```
 
 ---
 
-## 🧩 3. Key Components Explained
+## 3. Key Components
 
-### 1. App.jsx (The Conductor)
-- **Role:** Central state container for the application.
-- **Key State Variables:**
-  - messages: Array of chat turns ({ id, role, content, verses, thinking, timestamp }).
-  - ctiveSessionId: Current chat session identifier (synced with Firebase Firestore).
-  - isGenerating: Boolean flag indicating whether the LLM is currently streaming tokens.
-  - 	heme: Toggle between 'day' (sandalwood/parchment) and 'night' (temple sanctum).
-- **Core Loop:**
-  1. Accepts user prompt from Composer.jsx.
-  2. Runs nalyzeQuery from queryIntent.js to inspect user state.
-  3. Uses scriptureService.js to pull grounded verses.
-  4. Calls guruService.generateGuruStream(...) to receive SSE stream chunks.
-  5. Updates UI progressively as each token arrives.
-
-### 2. RichText.jsx (Smart Typography & Typewriter)
-- **Role:** Renders assistant messages with syntax-highlighted markdown, Sanskrit verse boxes, and typewriter effects during live streaming.
-- **Why It Matters:** Raw markdown from LLMs can look messy. RichText converts **bold**, Sanskrit transliterations, and verse citations into illuminated devotional cards.
-
-### 3. ReasoningBlock.jsx (Thinking Stepper)
-- **Role:** Displays the inner contemplation of the AI before it speaks:
-  1. *Analyzing Seeker Intent*
-  2. *Retrieving Grounded Verses*
-  3. *Deliberating Maharaj Ji's Satsang Counsel*
-  4. *Harmonizing Sacred Verses with Solace*
-- Gives seekers transparency into *why* a particular verse was recommended.
-
-### 4. Composer.jsx (Input Bar)
-- **Role:** Sticky bottom input bar.
-- Supports multiline auto-expanding textarea, Enter-to-send, voice mode launch button, and quick suggestion chips.
+- **`App.jsx`:** Central state container holding `messages`, `activeSessionId` (synced with Firestore), `isGenerating`, and day/night `theme`. Coordinates `analyzeQuery()` → scripture grounding → SSE token streaming.
+- **`RichText.jsx`:** Renders formatted markdown, illuminated Sanskrit shloka cards (`« ... »` + `अर्थात् —`), and progressive typewriter delivery.
+- **`ReasoningBlock.jsx`:** Live 4-stage contemplation stepper (*Analyzing Intent → Retrieving Verses → Deliberating Counsel → Harmonizing Guidance*) for transparency into every response.
+- **`RagVersesDropdown.jsx`:** Shows retrieved scripture references and match scores.
+- **`Composer.jsx`:** Auto-expanding bottom input bar with Enter-to-send, voice mode launch, and quick prompt chips.
 
 ---
 
-## ⚙️ 4. Services Explained
+## 4. Services
 
-### 1. guruService.js (LLM Connector)
-Sends requests to the backend server (POST /api/generate) with Server-Sent Events (SSE).
-- Handles keep-alives, connection retries, and timeout fallbacks.
-- If the local backend or Oracle VM is unreachable, gracefully switches to a backup API provider without interrupting the user.
-
-### 2. scriptureService.js & scriptureDatabase.js (Client Grounding)
-- Decoupled into a clean data file (scriptureDatabase.js) and a scoring engine (scriptureService.js).
-- Uses multilingual query normalization, n-gram matching, and topic mapping across Gita, Ramcharitmanas, Bhagavatam, and Radha Sudha Nidhi.
-
-### 3. 	tsService.js (Voice Synthesis)
-- Converts generated spiritual discourse into spoken audio.
-- Integrates neural voice models with browser Web Speech API fallbacks for low-latency playback.
-
-### 4. irebase.js (Authentication & Persistence)
-- Provides Google sign-in and email authentication.
-- Automatically saves chat histories to Cloud Firestore so seekers can resume previous satsang conversations across devices.
+- **`guruService.js`:** Connects to the backend via `POST /api/generate/stream` (SSE), handles keep-alives, retries, and graceful failover if the primary endpoint is unreachable.
+- **`scriptureService.js` & `scriptureDatabase.js`:** Client-side query normalization, n-gram matching, and topic gating across Gita, Ramcharitmanas, Bhagavatam, and Radha Sudha Nidhi.
+- **`ttsService.js`:** Converts written discourse into spoken audio using neural voice synthesis with browser Web Speech API fallback.
+- **`firebase.js`:** Handles Google/Email authentication and persists chat sessions in Cloud Firestore across devices.
 
 ---
 
-## 🚀 5. How to Run & Build
+## 5. Run & Build Locally
 
-### Development Mode:
-`powershell
-cd frontend
+```powershell
+# Development
 npm install
-npm run dev
-`
-Open http://localhost:5173 in your browser.
+npm run dev       # http://localhost:5173
 
-### Production Build:
-`powershell
-npm run build
-`
-Creates an optimized, minified bundle in rontend/dist/.
+# Production build
+npm run build     # outputs dist/
+```
+
+Configure the backend URL via `.env.local`:
+
+```javascript
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+```
 
 ---
 
-## 🔗 6. How Frontend Connects to Backend
-
-In rontend/src/services/guruService.js, the default API URL is configured via environment variables:
-`javascript
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
-`
-When running locally:
-- Frontend: http://localhost:5173
-- Backend: http://localhost:8000
-- API calls go to: http://localhost:8000/api/generate
+*See [README.md](README.md) for the complete RAG, CrewAI, and fine-tuning overview.*

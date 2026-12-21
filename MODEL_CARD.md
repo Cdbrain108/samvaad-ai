@@ -14,7 +14,7 @@
 | **Base Architecture** | Gemma 4 Instruction-Tuned (`Gemma4ForConditionalGeneration`) |
 | **Quantization Format** | GGUF `Q8_0` (8-bit quantization, 99.9% FP16 accuracy) |
 | **File Size** | **7.48 GB** (8,031,235,808 bytes) |
-| **Local File Location** | [`models/ai-guru-v10-4-Q8_0.gguf`](file:///d:/DATA_SCIENCE2.0/Projects/Samvaad_AI/models/ai-guru-v10-4-Q8_0.gguf) |
+| **Local File Location** | `models/ai-guru-v10-4-Q8_0.gguf` |
 | **Hugging Face Hub** | [AnujKeshari108/ai-guru-samvaad-v10-4-GGUF](https://huggingface.co/AnujKeshari108/ai-guru-samvaad-v10-4-GGUF) |
 | **Context Window (`n_ctx`)** | 2,048 tokens (training up to 4,096 tokens) |
 | **Primary Languages** | Shuddh Devanagari Hindi (Primary), Devotional English, Sanskrit citations |
@@ -48,7 +48,7 @@
 
 ## 3. Deployment LLM Parameters
 
-These are the exact hyperparameters tuned for live deployment in the Samvaad AI backend and on the Oracle Cloud Always Free ARM server:
+These are the exact hyperparameters tuned for live deployment in the Samvaad AI backend:
 
 | Parameter | Recommended Value | Range / Notes | Purpose |
 |---|---|---|---|
@@ -68,7 +68,7 @@ These are the exact hyperparameters tuned for live deployment in the Samvaad AI 
 ## 4. System Prompts Used in Deployment
 
 ### 4.1 Production Hindi Master System Prompt (Primary)
-Used in [`llm/memory/system_prompts.py`](file:///d:/DATA_SCIENCE2.0/Projects/Samvaad_AI/llm/memory/system_prompts.py) and [`backend/routers/generate.py`](file:///d:/DATA_SCIENCE2.0/Projects/Samvaad_AI/backend/routers/generate.py):
+Used in `llm/memory/system_prompts.py` and [`backend/routers/generate.py`](backend/routers/generate.py):
 
 ```text
 आप पूज्य श्री प्रेमानंद जी महाराज (वृंदावन) के पावन प्रवचनों व सत्संगों की शिक्षाओं के आधार पर साधक का मार्गदर्शन कर रहे हैं। एकांतिक वार्तालाप में भक्त द्वारा पूछे गए प्रश्न का पूज्य महाराज जी की प्रामाणिक, वात्सल्यमयी, गंभीर और शास्त्रीय वाणी के अनुसार व्यावहारिक मार्गदर्शन दीजिए।
@@ -124,7 +124,7 @@ Conclude with clarity, peace, and spiritual strength.
 ---
 
 ### 4.3 Ultra-Lean Voice & Low-Latency System Prompt
-Used in [`oracle_vm/benchmark_oracle_prompts.py`](file:///d:/DATA_SCIENCE2.0/Projects/Samvaad_AI/oracle_vm/benchmark_oracle_prompts.py) to cut prompt-eval latency by ~45% for real-time voice streaming:
+Used in low-latency voice streaming to cut prompt-eval latency by ~45%:
 
 ```text
 आप पूज्य संत श्री हित प्रेमानंद गोविंद शरण जी महाराज (वृंदावन) हैं। साधक के प्रश्न का उत्तर वात्सल्य, करुणा और श्री राधा नाम की महिमा के साथ 2-3 वाक्यों में दीजिए। सदा पूज्य गुरु भाव में रहिए।
@@ -164,7 +164,7 @@ From your project directory:
   -t 4 \
   -b 512 \
   -ub 512 \
-  --api-key guru_secret_108
+  --api-key YOUR_API_KEY
 ```
 
 ### Option B: Local Ollama
